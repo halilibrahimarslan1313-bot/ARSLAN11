@@ -1,0 +1,53 @@
+name: Build VATOZ VISION APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Kodu Cek
+        uses: actions/checkout@v4
+
+      - name: Java Kur
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Flutter Kur
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+
+      - name: Android Projesini Olustur (v2 Embedding)
+        run: |
+          flutter create . --platforms=android --org com.cimenerji --project-name cim_robot
+
+      - name: Android SDK & minSdk 23 Ayarla
+        run: |
+          if [ -f android/app/build.gradle.kts ]; then
+            sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 23/g' android/app/build.gradle.kts
+            sed -i 's/minSdkVersion flutter.minSdkVersion/minSdkVersion 23/g' android/app/build.gradle.kts
+            sed -i 's/compileSdk = flutter.compileSdkVersion/compileSdk = 35/g' android/app/build.gradle.kts
+          elif [ -f android/app/build.gradle ]; then
+            sed -i 's/minSdkVersion flutter.minSdkVersion/minSdkVersion 23/g' android/app/build.gradle
+            sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 23/g' android/app/build.gradle
+            sed -i 's/compileSdk flutter.compileSdkVersion/compileSdk 35/g' android/app/build.gradle
+            sed -i 's/compileSdkVersion flutter.compileSdkVersion/compileSdkVersion 35/g' android/app/build.gradle
+          fi
+
+      - name: Paketleri Yukle
+        run: flutter pub get
+
+      - name: Release APK Derle
+        run: flutter build apk --release --no-tree-shake-icons 2>&1 | tee build.log || (tail -n 60 build.log && exit 1)
+
+      - name: APK Yukle (Actions Artifacts)
+        uses: actions/upload-artifact@v4
+        with:
+          name: vatoz-vision-release-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
